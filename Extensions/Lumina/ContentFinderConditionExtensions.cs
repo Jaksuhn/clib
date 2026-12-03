@@ -5,6 +5,7 @@ using Lumina.Excel.Sheets;
 namespace clib.Extensions;
 
 public static class ContentFinderConditionExtensions {
+    // TODO: update for EC
     private static readonly uint[] HighEndTrialCategories = [19, 20, 22, 33, 39, 47]; // High-end Trials (expansion)
 
     extension(ContentFinderCondition row) {
