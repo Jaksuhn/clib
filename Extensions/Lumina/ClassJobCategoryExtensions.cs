@@ -19,4 +19,10 @@ public static class ClassJobCategoryExtensions {
 
     public static bool ContainsJob(this ClassJobCategory row, ClassJob classJob)
         => row.ExcelPage.ReadBool(row.RowOffset + classJob.RowId + 4);
+
+    /// <summary>
+    /// The job in a single-job category, e.g. PLD rather than GLA for "PLD"
+    /// </summary>
+    public static ClassJob GetJob(this ClassJobCategory row)
+        => ClassJob.Where(cj => row.ContainsJob(cj)).MaxBy(cj => cj.RowId);
 }

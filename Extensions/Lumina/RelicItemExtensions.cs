@@ -12,7 +12,7 @@ public static class RelicItemExtensions {
                 row.PugilistItem,
                 row.MarauderItem,
                 row.LancerItem,
-                row.ArcanistSCHItem,
+                row.ArcherItem,
                 row.ConjurerItem,
                 row.ThaumaturgeItem,
                 row.ArcanistSMNItem,
