@@ -82,6 +82,7 @@ public class Table<T>(string id, IReadOnlyList<T> items, params Column<T>[] colu
             }
         }
         clipper.End();
+        clipper.Destroy();
     }
 
     private void UpdateFilter() {
