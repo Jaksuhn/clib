@@ -30,6 +30,11 @@ public static class TerritoryTypeExtensions {
         }
         public bool IsPrimaryAetheryteUnlocked => get_PrimaryAetheryte(row)?.IsUnlocked ?? false;
 
+        // 0 = off, 1 = receive only, 2 = send + receive. null = no restrictions
+        public byte? GetChatRule(Dalamud.Game.Text.XivChatType type)
+            => row.TerritoryIntendedUse.ValueNullable?.ChatRule.ValueNullable is { } rule ? XivChatTypeExtensions.GetRuleValue(rule, type) : null;
+        public bool CanSendChat(Dalamud.Game.Text.XivChatType type) => GetChatRule(row, type) is null or 2;
+
         public Weather GetPreviousWeather() => GetWeatherAt(row, GetCurrentWeatherRootTime().AddSeconds(-WeatherPeriod));
         public Weather GetCurrentWeather() => GetWeatherAt(row, GetCurrentWeatherRootTime());
         public Weather GetNextWeather() => GetWeatherAt(row, GetCurrentWeatherRootTime().AddSeconds(WeatherPeriod));
