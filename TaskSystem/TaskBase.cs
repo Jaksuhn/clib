@@ -1,4 +1,5 @@
 using clib.Services;
+using Dalamud.Game.Chat;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
@@ -6,6 +7,7 @@ using FFXIVClientStructs.FFXIV.Client.Game.Control;
 using FFXIVClientStructs.FFXIV.Client.Network;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
+using FFXIVClientStructs.FFXIV.Client.UI.Info;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using System.Threading.Tasks;
 
@@ -452,6 +454,48 @@ public abstract class TaskBase : AutoTask {
         Status = t;
         Log($"waiting for territory {t}...");
         await WaitUntil(() => IClientState.Get().TerritoryType == territoryId && GameMain.IsTerritoryLoaded && Player.Interactable, "WaitingForTerritory");
+    }
+
+    public async Task DisbandParty() {
+        using var scope = BeginScope(nameof(DisbandParty));
+        if (AgentLookingForGroup.IsRecruiting) {
+            Status = "Ending recruitment";
+            AgentLookingForGroup.EndRecruitment();
+            await WaitWhile(() => AgentLookingForGroup.IsRecruiting, "WaitForRecruitmentEnd", timeout: TimeSpan.FromSeconds(5), abortOnTimeout: false);
+        }
+
+        if (InfoProxyCrossRealm.IsLocalPlayerInParty() && (Player?.IsDead ?? false))
+            await ReturnToHomepoint();
+
+        // I yearn for a less jank way but square sucks
+        var rejected = false;
+        void OnLogMessage(ILogMessage msg) => rejected |= msg.LogMessageId is 324 or 325;
+        IChatGui.Get().LogMessage += OnLogMessage;
+        using var unsubscribe = new OnDispose(() => IChatGui.Get().LogMessage -= OnLogMessage);
+
+        while (InfoProxyCrossRealm.IsLocalPlayerInParty()) {
+            rejected = false;
+            if (InfoProxyCrossRealm.IsLocalPlayerPartyLeader()) {
+                Status = "Disbanding party";
+                IPartyList.Get().DisbandParty(); // the ret value on this is pointless and just means the request was sent, not that it succeeded.
+            }
+            else {
+                Status = "Leaving party";
+                IPartyList.Get().LeaveParty();
+            }
+            await WaitWhile(() => InfoProxyCrossRealm.IsLocalPlayerInParty() && !rejected, "WaitForPartyGone", timeout: TimeSpan.FromSeconds(2), abortOnTimeout: false);
+            if (rejected)
+                await DelayMs(200);
+        }
+    }
+
+    public async Task ReturnToHomepoint() {
+        using var scope = BeginScope(nameof(ReturnToHomepoint));
+        Status = "Returning to home point";
+        await WaitUntil(() => Player.IsRevivable, "WaitForRevivable");
+        GameMain.ExecuteCommand(CommandFlag.Revive.Value, AgentReviveOp.Return.Value);
+        await WaitWhile(() => ICondition.Get()[Dalamud.Game.ClientState.Conditions.ConditionFlag.Unconscious], "WaitForAlive");
+        await WaitUntil(() => GameMain.IsTerritoryLoaded && Player.Interactable, "WaitForInteractable");
     }
 
     public async Task WaitWhileBusy() {
